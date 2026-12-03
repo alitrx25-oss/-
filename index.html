@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ChatGPT</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, 'Segoe UI', Tahoma, sans-serif; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; background: #000; color: #fff; overflow: hidden; }
+  body { display: flex; flex-direction: column; position: fixed; inset: 0; }
+
+  .top-bar { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; background: #000; flex-shrink: 0; }
+  .icon-btn { width: 38px; height: 38px; border-radius: 50%; background: #2a2a2a; border: none; color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: 0.2s; }
+  .icon-btn:active { background: #3a3a3a; }
+  .icon-btn svg { width: 20px; height: 20px; }
+
+  .plus-btn { background: #2a2a2a; border: none; color: #fff; padding: 9px 16px; border-radius: 20px; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 6px; cursor: pointer; }
+  .plus-btn .star { color: #4a9eff; font-size: 15px; }
+
+  .chat { flex: 1; overflow-y: auto; padding: 10px 16px 20px; display: flex; flex-direction: column; gap: 18px; scrollbar-width: none; }
+  .chat::-webkit-scrollbar { display: none; }
+
+  .welcome { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; color: #8e8e8e; font-size: 15px; text-align: center; padding: 20px; }
+
+  .msg { max-width: 88%; padding: 12px 16px; border-radius: 20px; font-size: 15.5px; line-height: 1.55; word-wrap: break-word; white-space: pre-wrap; animation: fadeIn 0.25s ease; }
+  @keyframes fadeIn { from{opacity:0; transform: translateY(6px);} to{opacity:1;} }
+
+  .msg.user { align-self: flex-end; background: #2f2f2f; color: #fff; border-bottom-left-radius: 20px; border-bottom-right-radius: 6px; }
+  .msg.bot { align-self: flex-start; background: transparent; color: #ececec; padding-left: 0; padding-right: 0; border-radius: 0; max-width: 100%; }
+  .msg.bot.error { color: #ff6b6b; }
+  .msg.bot.info { color: #ffc107; font-size: 13px; }
+
+  .bottom-area { flex-shrink: 0; background: #000; padding: 0 12px 12px; }
+
+  .options { display: flex; flex-direction: column; gap: 2px; padding: 4px 0 8px; }
+  .option-row { display: flex; align-items: center; justify-content: space-between; padding: 14px 12px; border-radius: 14px; cursor: pointer; transition: 0.15s; }
+  .option-row:active { background: #1e1e1e; }
+  .option-row span { font-size: 15.5px; color: #ececec; font-weight: 500; }
+  .option-row svg { width: 22px; height: 22px; color: #b4b4b4; }
+  .options.hidden { display: none; }
+
+  .input-box { display: flex; align-items: center; gap: 6px; background: #2a2a2a; border-radius: 26px; padding: 6px; min-height: 52px; }
+
+  .mic-icon { width: 38px; height: 38px; display: flex; align-items: center; justify-content: center; color: #fff; flex-shrink: 0; cursor: pointer; transition: 0.2s; }
+  .mic-icon:active { transform: scale(0.9); }
+  .mic-icon svg { width: 22px; height: 22px; }
+
+  .send-btn { width: 38px; height: 38px; border-radius: 50%; background: #4a9eff; border: none; color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; transition: 0.2s; }
+  .send-btn:active { transform: scale(0.9); }
+  .send-btn svg { width: 20px; height: 20px; }
+  .send-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .input-box textarea { flex: 1; background: transparent; border: none; color: #fff; font-size: 16px; font-family: inherit; resize: none; outline: none; max-height: 120px; line-height: 1.4; padding: 8px 4px; }
+  .input-box textarea::placeholder { color: #8e8e8e; }
+
+  .plus-icon { width: 38px; height: 38px; border-radius: 50%; background: transparent; border: none; color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; }
+  .plus-icon svg { width: 24px; height: 24px; }
+
+  .typing-dots { display: inline-flex; gap: 5px; padding: 8px 0; }
+  .typing-dots span { width: 8px; height: 8px; background: #8e8e8e; border-radius: 50%; animation: blink 1.3s infinite; }
+  .typing-dots span:nth-child(2){ animation-delay: 0.2s; }
+  .typing-dots span:nth-child(3){ animation-delay: 0.4s; }
+  @keyframes blink { 0%,60%,100%{ opacity: 0.3; } 30%{ opacity: 1; } }
+
+  .uid-badge { position: absolute; top: 4px; left: 50%; transform: translateX(-50%); font-size: 10px; color: #666; background: rgba(255,255,255,0.05); padding: 2px 8px; border-radius: 8px; z-index: 10; }
+</style>
+</head>
+<body>
+
+  <div class="uid-badge" id="uidBadge">ID: 500</div>
+
+  <div class="top-bar">
+    <button class="icon-btn" onclick="newChat()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
+      </svg>
+    </button>
+
+    <button class="plus-btn">
+      <span class="star">✦</span> الحصول على Plus
+    </button>
+
+    <button class="icon-btn" onclick="openSettings()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <line x1="3" y1="6" x2="21" y2="6"/>
+        <line x1="3" y1="12" x2="21" y2="12"/>
+        <line x1="3" y1="18" x2="21" y2="18"/>
+      </svg>
+    </button>
+  </div>
+
+  <div class="chat" id="chat">
+    <div class="welcome" id="welcome">
+      كيف يمكنني مساعدتك اليوم؟
+    </div>
+  </div>
+
+  <div class="bottom-area">
+
+    <div class="options" id="options">
+      <div class="option-row" onclick="alert('أنشئ صورة')">
+        <span>أنشئ صورة</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+          <circle cx="8.5" cy="8.5" r="1.5"/>
+          <polyline points="21 15 16 10 5 21"/>
+        </svg>
+      </div>
+      <div class="option-row" onclick="alert('الكتابة أو التحرير')">
+        <span>الكتابة أو التحرير</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/>
+        </svg>
+      </div>
+    </div>
+
+    <div class="input-box" id="inputBox">
+
+      <div class="mic-icon" onclick="alert('التسجيل الصوتي')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+          <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+          <line x1="12" y1="19" x2="12" y2="23"/>
+          <line x1="8" y1="23" x2="16" y2="23"/>
+        </svg>
+      </div>
+
+      <button class="send-btn" id="sendBtn" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="12" y1="19" x2="12" y2="5"/>
+          <polyline points="5 12 12 5 19 12"/>
+        </svg>
+      </button>
+
+      <textarea id="inputMsg" placeholder="اسأل ChatGPT" rows="1"></textarea>
+
+      <button class="plus-icon" onclick="alert('إضافة مرفق')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="12" y1="5" x2="12" y2="19"/>
+          <line x1="5" y1="12" x2="19" y2="12"/>
+        </svg>
+      </button>
+
+    </div>
+  </div>
+
+<script>
+const API = "http://51.75.118.171:20085";
+const START_ID = 500;
+const END_ID = 1500;
+const STORAGE_KEY = "gpt_user_id";
+
+const chat = document.getElementById('chat');
+const inputMsg = document.getElementById('inputMsg');
+const inputBox = document.getElementById('inputBox');
+const options = document.getElementById('options');
+const sendBtn = document.getElementById('sendBtn');
+let welcome = document.getElementById('welcome');
+
+let firstMessage = true;
+
+function getUserId() {
+  let current = parseInt(localStorage.getItem(STORAGE_KEY) || START_ID, 10);
+  if (isNaN(current) || current < START_ID) current = START_ID;
+  if (current > END_ID) current = END_ID;
+  return String(current);
+}
+
+function incrementUserId() {
+  let current = parseInt(localStorage.getItem(STORAGE_KEY) || START_ID, 10);
+  if (isNaN(current)) current = START_ID;
+  if (current < END_ID) current++;
+  localStorage.setItem(STORAGE_KEY, current);
+  updateBadge(current);
+  return String(current);
+}
+
+function updateBadge(id) {
+  const badge = document.getElementById('uidBadge');
+  if (badge) badge.textContent = 'ID: ' + id;
+}
+
+if (!localStorage.getItem(STORAGE_KEY)) {
+  localStorage.setItem(STORAGE_KEY, START_ID);
+}
+updateBadge(getUserId());
+
+inputMsg.addEventListener('input', () => {
+  inputMsg.style.height = 'auto';
+  inputMsg.style.height = Math.min(inputMsg.scrollHeight, 120) + 'px';
+});
+
+inputMsg.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendMessage();
+  }
+});
+
+sendBtn.addEventListener('click', sendMessage);
+
+function addMsg(text, type = 'bot') {
+  const div = document.createElement('div');
+  div.className = `msg ${type}`;
+  div.textContent = text;
+  chat.appendChild(div);
+  chat.scrollTop = chat.scrollHeight;
+  return div;
+}
+
+function showTyping() {
+  const t = document.createElement('div');
+  t.className = 'msg bot';
+  t.innerHTML = '<div class="typing-dots"><span></span><span></span><span></span></div>';
+  chat.appendChild(t);
+  chat.scrollTop = chat.scrollHeight;
+  return t;
+}
+
+async function sendMessage() {
+  const text = (inputMsg.value || '').trim();
+  if (!text || sendBtn.disabled) {
+    inputMsg.focus();
+    return;
+  }
+
+  sendBtn.disabled = true;
+
+  inputMsg.value = '';
+  inputMsg.style.height = 'auto';
+
+  if (firstMessage && welcome) {
+    welcome.style.display = 'none';
+    options.classList.add('hidden');
+    firstMessage = false;
+  }
+
+  addMsg(text, 'user');
+
+  let typing = showTyping();
+
+  try {
+    let userId = getUserId();
+    let success = false;
+    const maxAttempts = 5;
+
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      const res = await fetch(`${API}/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ user_id: userId, message: text })
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        typing.remove();
+
+        const reply = data.reply || data.response || data.message
+                    || data.answer || data.text || JSON.stringify(data);
+        addMsg(reply, 'bot');
+        success = true;
+        break;
+      }
+
+      if (res.status === 429) {
+        typing.remove();
+        const newId = incrementUserId();
+        addMsg(`⚠️ وصل الحد، تم التبديل إلى ID: ${newId}`, 'bot info');
+        typing = showTyping();
+        userId = newId;
+        continue;
+      }
+
+      throw new Error(`HTTP ${res.status}`);
+    }
+
+    if (!success) {
+      typing.remove();
+      addMsg('❌ تم تجربة 5 أرقام، كلها وصلت للحد. حاول لاحقاً.', 'bot error');
+    }
+
+  } catch (e) {
+    typing.remove();
+    addMsg(`❌ خطأ: ${e.message}`, 'bot error');
+  } finally {
+    sendBtn.disabled = false;
+    inputMsg.focus();
+  }
+}
+
+function newChat() {
+  if (confirm('هل تريد بدء محادثة جديدة؟')) {
+    chat.innerHTML = '';
+    const w = document.createElement('div');
+    w.className = 'welcome';
+    w.textContent = 'كيف يمكنني مساعدتك اليوم؟';
+    chat.appendChild(w);
+    welcome = w;
+    firstMessage = true;
+    options.classList.remove('hidden');
+    inputMsg.focus();
+  }
+}
+
+function openSettings() {
+  const currentId = getUserId();
+  const choice = confirm(`الـ ID الحالي: ${currentId}\n\nهل تريد تصفير العدّاد إلى ${START_ID}؟`);
+  if (choice) {
+    localStorage.setItem(STORAGE_KEY, START_ID);
+    updateBadge(START_ID);
+    alert(`تم التصفير إلى ${START_ID} ✅`);
+  }
+}
+
+inputMsg.focus();
+</script>
+</body>
+</html>
